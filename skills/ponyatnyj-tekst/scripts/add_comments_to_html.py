@@ -8,6 +8,7 @@
 """
 import hashlib
 import json
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -56,7 +57,7 @@ body{padding-bottom:80px}
 (function(){
 const SOURCE=__SOURCE__, KEY="kommentarii:"+SOURCE+":"+__VERSION__, JSONNAME=__JSONNAME__;
 const root=document.querySelector("main")||document.body;
-const targets=[...root.querySelectorAll("h1,h2,h3,h4,p,li")].filter(el=>!el.closest(".cm-bar,.cm-panel,.cm-pop"));
+const targets=[...root.querySelectorAll("h1,h2,h3,h4,p,li,tr,.screen,.script")].filter(el=>!el.closest(".cm-bar,.cm-panel,.cm-pop"));
 targets.forEach((el,i)=>{el.classList.add("cm-t");el.dataset.cmId="b"+String(i+1).padStart(3,"0");});
 const byId=id=>targets.find(t=>t.dataset.cmId===id);
 let notes=[]; try{notes=JSON.parse(localStorage.getItem(KEY)||"[]");}catch(e){notes=[];}
@@ -138,7 +139,10 @@ def build(src: Path, out_dir: Path) -> Path:
              .replace("__VERSION__", json.dumps(version))
              .replace("__BUILT__", json.dumps(datetime.now().isoformat(timespec="seconds")))
              .replace("__JSONNAME__", json.dumps(jsonname)))
-    idx = page.lower().rfind("</body>")
+    # Позицию ищем в самой странице: у некоторых букв (например, турецкой «İ») строчная форма длиннее,
+    # и позиция из page.lower() сдвигается, тогда слой попадает внутрь тега </body>.
+    ends = [m.start() for m in re.finditer(r"</body\s*>", page, re.I)]
+    idx = ends[-1] if ends else -1
     page = page[:idx] + layer + page[idx:] if idx != -1 else page + layer
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"kommentarii-{name}.html"
