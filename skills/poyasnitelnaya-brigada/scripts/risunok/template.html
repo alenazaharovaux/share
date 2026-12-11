@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>потрогать руками</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Onest:wght@500;700&display=swap">
+<style>
+:root{
+  --page:#f5f5f5; --card:#ffffff; --ink:#111111; --dim:#8a8a8a; --line:#d9d9d9; --acc:#D92027;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace; --disp:"Onest",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{background:var(--page)}
+body{margin:0;color:var(--ink);font:15px/1.5 var(--mono);-webkit-font-smoothing:antialiased}
+main{max-width:1320px;margin:0 auto;padding:clamp(20px,4vw,48px) clamp(16px,3vw,40px) 64px}
+.kilo{font-size:12px;color:var(--dim);letter-spacing:.14em;text-transform:uppercase;margin:0 0 10px}
+h1{font:700 clamp(38px,6.4vw,88px)/.95 var(--disp);letter-spacing:-.03em;margin:0 0 16px;text-transform:lowercase}
+.lead{font-size:clamp(15px,1.4vw,18px);max-width:62ch;margin:0}
+.cols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:clamp(20px,3vw,44px);margin-top:clamp(24px,3.4vw,44px);align-items:start}
+.text{order:1;border-top:1px solid var(--line)}
+.fig{order:2;position:sticky;top:16px}
+.stage{position:relative;aspect-ratio:3/2;max-height:calc(100vh - 32px);width:100%;background:var(--card);border:1px solid var(--line);overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.labels{position:absolute;inset:0;pointer-events:none}
+.lab{position:absolute;transform:translate(-50%,-100%);font:500 11px/1.25 var(--mono);color:var(--ink);white-space:pre;text-align:center;
+  background:rgba(255,255,255,.9);border:1px solid var(--line);padding:2px 6px;transition:opacity .2s}
+.hint{position:absolute;left:12px;bottom:10px;font-size:12px;color:var(--dim);pointer-events:none;max-width:72%}
+.reset{position:absolute;right:10px;top:10px;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);background:var(--card);
+  border:1px solid var(--line);padding:6px 10px;cursor:pointer}
+.reset:hover{color:var(--ink);border-color:var(--ink)}
+.fin{display:none;margin-top:-1px;background:var(--card);border:1px solid var(--ink);padding:14px 16px;gap:14px;align-items:center}
+.fin.on{display:flex;animation:fin .35s}
+@keyframes fin{from{opacity:0;transform:translateY(-8px)}}
+.fin b{display:block;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--acc);margin-bottom:4px}
+.fin p{margin:0;font-size:13px;line-height:1.45;flex:1}
+.fin button{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--card);background:var(--ink);border:1px solid var(--ink);padding:9px 12px;cursor:pointer;white-space:nowrap}
+.fin button:hover{background:var(--acc);border-color:var(--acc)}
+.err{position:absolute;left:12px;right:12px;top:44px;font-size:12px;color:var(--acc);white-space:pre-wrap}
+.step{display:grid;grid-template-columns:40px 1fr;gap:10px;padding:16px 12px 16px 14px;border-bottom:1px solid var(--line);border-left:2px solid transparent;cursor:pointer}
+.step .n{font-size:12px;color:var(--dim);letter-spacing:.08em;padding-top:5px}
+.step h3{font:700 clamp(19px,1.7vw,24px)/1.1 var(--disp);letter-spacing:-.02em;margin:0 0 6px;text-transform:lowercase}
+.step p{margin:0;font-size:14px;color:#3b3b3b}
+.step.on{background:var(--card);border-left-color:var(--acc)}
+.step.on .n{color:var(--acc)}
+.step.ok .n{color:var(--ink)}
+.step.ok .n::after{content:" ✓"}
+@media (max-width:900px){
+  .cols{grid-template-columns:1fr;gap:0}
+  .fig{order:1;top:0;z-index:5;margin:0 calc(-1 * clamp(16px,3vw,40px))}
+  .text{order:2}
+  .stage{aspect-ratio:auto;height:44vh;max-height:none;border-left:0;border-right:0}
+}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<p class="nojs" style="max-width:560px;margin:15vh auto;padding:0 24px;font:15px/1.6 system-ui,sans-serif;color:#111">this page works in a regular browser: Chrome, Edge, Safari or Firefox. The built-in browser of an app shows a local file without scripts. Open this file in your browser.</p>
+<main id="app"></main>
+
+<script type="module">
+import * as THREE from 'three';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+
+/* =====================================================================
+   CONTENT – page text and model values. Replace this block entirely.
+   Below is a teaching sample, "how to brew a cup of tea": it shows the
+   drawing techniques. Do not carry its objects or layout into a new topic.
+   ===================================================================== */
+const model = v => {                       // one function per page: both the scene and the labels call it
+  const hot = v.boiled > 0, inCup = v.dip > 0.85;
+  const brewing = hot && inCup;
+  const level = !brewing ? 0 : v.min < 2 ? 1 : v.min <= 5 ? 2 : 3;      // 0 water, 1 weak, 2 just right, 3 bitter
+  const verdict = !hot ? 'water is cold' : !inCup ? 'bag is not in the cup' : ['', 'weak', 'just right', 'bitter'][level];
+  return { hot, inCup, level, verdict };
+};
+
+const CONTENT = {
+  kicker: 'instruction',
+  title: 'how to brew a cup of tea',
+  lead: 'three actions: boil, dip, wait. Build the cup on the table and catch the moment when the tea is just right.',
+  hint: 'click the kettle fast, drag the tea bag and the timer hand',
+  finish: 'the tea is ready. You finished the instruction: boiled, dipped, waited and took the bag out in time.',
+  steps: [
+    { title: 'boil the water', text: 'click the kettle fast: you have ten seconds to reach a hundred degrees. Steam means the water is ready.', focus: ['kettle'], done: s => model(s.raw).hot },
+    { title: 'dip the tea bag', text: 'drag the bag by its tag: first over the cup, then down into the water.', focus: ['bag'], done: s => model(s.raw).inCup },
+    { title: 'wait', text: 'drag the timer hand around the dial. The hatching in the cup gets denser with every minute.', focus: ['knob', 'dial'], done: s => model(s.raw).level === 2 },
+    { title: 'take it out in time', text: 'stop the hand when the cup label says "just right", then lift the bag back out.', focus: ['cup', 'bag'], done: s => s.mem.lvl === 2 && s.raw.dip < 0.3 },
+  ],
+  controls: [                                // model values; not drawn on the page
+    { id: 'boiled', type: 'toggle', value: 0 },
+    { id: 'dip',    type: 'range', min: 0, max: 1, step: 0.01, value: 0 },
+    { id: 'min',    type: 'range', min: 0, max: 8, step: 0.5, value: 0 },
+  ],
+};
+
+/* =====================================================================
+   SCENE – the drawing on the table. Replace this block entirely.
+   ===================================================================== */
+function SCENE(k) {
+  // kettle: a lathe body + a tube spout + an arc handle
+  const kettle = k.part('kettle', { pos: [-2.7, 0, 0], label: 'kettle – click fast' }, b => {
+    b.lathe({ profile: [[0, 0], [0.62, 0], [0.7, 0.3], [0.56, 0.86], [0.24, 0.98], [0, 0.98]] });
+    b.sphere({ r: 0.08, pos: [0, 1.06, 0] });
+    b.tube({ path: [[0.6, 0.45, 0], [0.92, 0.62, 0], [1.02, 0.95, 0]], r: 0.06 });
+    b.tube({ path: [[-0.5, 0.82, 0], [-0.95, 0.75, 0], [-0.95, 0.35, 0], [-0.64, 0.25, 0]], r: 0.04 });
+  });
+  // heat: hatching grows inside the kettle together with the degrees
+  const heat = k.part('heat', { pos: [-2.7, 0, 0], shadow: false }, b => b.cyl({ r: 0.5, h: 0.8, pos: [0, 0.4, 0], hatch: 1, lines: false, rim: false }));
+  const COLD = 20, PER_CLICK = 6, COOLING = 3, WINDOW = 10;   // degrees per click, cooling per second, seconds per attempt
+  const steam = k.flow('steam', [[-1.66, 1.0, 0], [-1.5, 1.5, 0], [-1.72, 2.0, 0], [-1.52, 2.5, 0]], { speed: 0.3, dots: 3 });
+  steam.on = false;
+
+  // cup on a saucer
+  const cup = k.part('cup', { pos: [0.5, 0, 0.2] }, b => {
+    b.lathe({ profile: [[0, 0.02], [0.75, 0.02], [0.82, 0.07]] });                       // saucer
+    b.lathe({ profile: [[0, 0.07], [0.3, 0.07], [0.36, 0.14], [0.47, 0.7]] });           // wall
+    b.ring({ r: 0.47, pos: [0, 0.7, 0] });
+    b.tube({ path: [[0.44, 0.58, 0], [0.72, 0.52, 0], [0.7, 0.28, 0], [0.38, 0.22, 0]], r: 0.035 });
+  });
+  // three strengths of tea: hatching instead of colour
+  const tea = [1, 2, 3].map(h => { const p = k.part('tea' + h, { pos: [0.5, 0, 0.2], shadow: false }, b => b.cyl({ r: 0.4, rBottom: 0.31, h: 0.46, pos: [0, 0.37, 0], hatch: h, lines: false, rim: false })); p.on = false; return p; });
+  const water = k.part('water', { pos: [0.5, 0, 0.2], shadow: false }, b => b.ring({ r: 0.41, pos: [0, 0.6, 0] })); water.on = false;
+
+  // tea bag: a small box, a string and a tag; dragged along a path into the cup
+  k.part('bag', { label: 'tea bag – drag' }, b => {
+    b.box({ size: [0.24, 0.28, 0.07], pos: [0, 0.14, 0], hatch: 1 });
+    b.line([[0, 0.28, 0], [0, 0.78, 0]]);
+    b.plate({ text: 'tea', w: 0.3, h: 0.16, pos: [0, 0.86, 0] });
+  });
+  k.handle('bag', { value: 'dip', path: [[1.9, 0.02, 0.9], [1.5, 0.95, 0.5], [0.5, 1.0, 0.2], [0.5, 0.2, 0.2]] });
+
+  // timer: the dial faces the viewer, the hand is a handle that moves around it
+  const CX = 3.0, CY = 0.95, R = 0.62;
+  k.part('dial', { pos: [CX, 0, 0] }, b => {
+    b.cyl({ r: 0.78, h: 0.1, pos: [0, CY, 0], rot: [90, 0, 0] });
+    for (let i = 0; i <= 8; i++) { const a = (90 - i * 37.5) * Math.PI / 180; b.line([[Math.cos(a) * 0.6, CY + Math.sin(a) * 0.6, 0.06], [Math.cos(a) * 0.72, CY + Math.sin(a) * 0.72, 0.06]]); }
+    b.box({ size: [0.5, 0.12, 0.5], pos: [0, 0.06, 0] });
+  });
+  const hand = k.part('hand', { pos: [CX, CY, 0.08], shadow: false }, b => b.line([[0, 0, 0], [0, R - 0.1, 0]], { width: 2.4 }));
+  k.part('knob', { shadow: false, label: '0 min' }, b => b.sphere({ r: 0.09 }));
+  k.handle('knob', { value: 'min', path: Array.from({ length: 33 }, (_, i) => { const a = (90 - i / 32 * 300) * Math.PI / 180; return [CX + Math.cos(a) * R, CY + Math.sin(a) * R, 0.08]; }) });
+
+  return {
+    update(s) {
+      const m = model(s.raw);
+      if (m.level > 0) s.mem.lvl = m.level;                    // the tea stays in the cup after the bag is taken out
+      const lvl = m.inCup ? m.level : (s.mem.lvl || 0);
+      // boiling against the clock: clicks heat, the water cools, ten seconds per attempt
+      const q = s.mem; q.deg ??= COLD;
+      if (!m.hot && q.until) {
+        q.deg = Math.max(COLD, q.deg - COOLING * s.dt);
+        if (s.t > q.until) { q.until = 0; q.deg = COLD; q.late = s.t + 2; }
+      }
+      if (m.hot) q.deg = 100;
+      heat.inner.scale.y = Math.max(0.02, (q.deg - COLD) / 80);
+      kettle.inner.rotation.z = !m.hot && q.until ? Math.sin(s.t * 40) * 0.0003 * q.deg : 0;
+      steam.on = m.hot; water.on = m.hot;
+      tea.forEach((p, i) => p.on = lvl === i + 1);
+      hand.inner.rotation.z = -(s.v.min / 8) * 300 * Math.PI / 180;
+      kettle.labelText = m.hot ? 'boiling' : q.until ? `${Math.round(q.deg)}° · ${Math.ceil(q.until - s.t)} s` : q.late > s.t ? 'cooled down – try again' : 'kettle – click fast';
+      s.part('bag').labelText = m.inCup || lvl ? '' : 'tea bag – drag';
+      s.part('knob').labelText = `${s.raw.min} min`;
+      cup.labelText = !m.inCup && lvl ? ['', 'tea is ready – a bit weak', 'tea is ready – just right', 'tea is ready – bitter'][lvl] : m.verdict;
+    },
+    tap(id, s) {
+      if ((id !== 'kettle' && id !== 'heat') || s.raw.boiled) return;
+      const q = s.mem; if (!q.until) { q.until = s.t + WINDOW; q.deg = COLD; }
+      q.deg = Math.min(100, (q.deg ?? COLD) + PER_CLICK);
+      if (q.deg >= 100) { q.until = 0; s.set('boiled', 1); }
+    },
+  };
+}
+
+/* =====================================================================
+   ENGINE – do not change a line. Page, ink drawing, handles, clicks.
+   ===================================================================== */
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const INK = css('--ink') || '#111', DIM = css('--dim') || '#8a8a8a';
+const D = Math.PI / 180, $ = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
+const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const V3 = a => new THREE.Vector3(a[0], a[1], a[2]);
+
+// ---------- page ----------
+const app = document.getElementById('app'), C = CONTENT;
+document.title = C.title;
+app.append($('p', 'kilo', esc(C.kicker || 'instruction')), $('h1', '', esc(C.title)), $('p', 'lead', esc(C.lead)));
+const cols = $('div', 'cols'), text = $('section', 'text'), fig = $('aside', 'fig');
+cols.append(text, fig); app.append(cols);
+const stage = $('div', 'stage'), canvas = $('canvas'), labels = $('div', 'labels'), hint = $('div', 'hint', esc(C.hint || 'двигай и нажимай')), resetBtn = $('button', 'reset', 'заново'), errBox = $('div', 'err'), finBox = $('div', 'fin');
+finBox.innerHTML = `<p><b>готово</b>${esc(C.finish || 'ты прошла все шаги.')}</p><button type="button">начать заново</button>`;
+canvas.tabIndex = 0; canvas.setAttribute('aria-label', C.title);
+stage.append(canvas, labels, hint, resetBtn, errBox); fig.append(stage, finBox);
+const fail = (where, e) => { if (!errBox.textContent) errBox.textContent = `error in ${where}: ${e?.message || e}`; console.error(e); };
+
+document.querySelector('.nojs')?.remove();
+const raw = {}, v = {}, ctl = {};
+(C.controls || []).forEach(c => { ctl[c.id] = c; raw[c.id] = v[c.id] = c.value ?? c.min ?? 0; });
+function setVal(id, x, snap, free) { const c = ctl[id]; if (!c) return; if (c.type === 'range') { x = Math.min(c.max, Math.max(c.min, x)); if (c.step && !free) x = +(Math.round(x / c.step) * c.step).toFixed(6); } raw[id] = x; if (snap || c.type !== 'range') v[id] = x; }
+
+let stepI = 0, userAz = 0, userEl = 0, scrollLock = 0, hooks = {}, armed = false, doneHold = 0; const stepEls = [];
+const S = { raw, v, t: 0, dt: 0, step: 0, mem: {}, dragging: null, part: id => parts.get(id), set: (id, x) => setVal(id, x, true, true) };
+(C.steps || []).forEach((st, i) => {
+  const a = $('article', 'step', `<div class="n">${String(i + 1).padStart(2, '0')}</div><div><h3>${esc(st.title)}</h3><p>${esc(st.text)}</p></div>`);
+  a.onclick = () => { scrollLock = performance.now() + 700; setStep(i); }; stepEls.push(a); text.append(a);
+});
+function setStep(i) {
+  if (i < 0 || i >= stepEls.length) return; stepI = i; stepEls.forEach((e, j) => e.classList.toggle('on', j === i));
+  const st = C.steps[i]; if (st.set) for (const key in st.set) setVal(key, st.set[key]);
+  userAz = userEl = 0; doneHold = 0; try { armed = !!st.done && (!stepEls[i].classList.contains('ok') || !st.done(S)); hooks.step?.(i, S); } catch (e) { fail('step', e); }
+}
+// the step action is done – the step gets a tick, the next one becomes active
+function checkDone(dt) {
+  const st = C.steps?.[stepI]; if (!st?.done || !armed || S.dragging) return;
+  let ok = false; try { ok = !!st.done(S); } catch (e) { fail('done', e); armed = false; }
+  doneHold = ok ? doneHold + dt : 0; if (doneHold < 0.35) return;
+  stepEls[stepI].classList.add('ok'); armed = false;
+  if (stepI === stepEls.length - 1) { finBox.classList.add('on'); hint.style.visibility = 'hidden'; }
+  if (stepI < stepEls.length - 1) { scrollLock = performance.now() + 900; setStep(stepI + 1); if (document.documentElement.scrollHeight > innerHeight + 4) stepEls[stepI].scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+}
+addEventListener('scroll', () => {
+  if (performance.now() < scrollLock || !stepEls.length || document.documentElement.scrollHeight <= innerHeight + 4) return;
+  const line = innerHeight * (matchMedia('(max-width:900px)').matches ? 0.66 : 0.4); let best = stepI, bd = 1e9;
+  stepEls.forEach((e, i) => { const r = e.getBoundingClientRect(), d = Math.abs((r.top + r.bottom) / 2 - line); if (d < bd) { bd = d; best = i; } });
+  if (best !== stepI) setStep(best);
+}, { passive: true });
+
+// ---------- drawing ----------
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: true }); }
+catch (e) { stage.innerHTML = '<div class="err" style="top:16px;color:#111">this page needs 3D graphics (WebGL). Turn on hardware acceleration in your browser.</div>'; throw e; }
+renderer.setClearColor(0x000000, 0);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 4 / 3, 0.1, 100);
+const parts = new Map(), picks = [], lineMats = [], handles = new Map();
+const LW = 1.5, RES = new THREE.Vector2(1, 1), DPR = { value: 1 }, inkCol = new THREE.Color(INK);
+let order = 0;
+const flat = { depthTest: false, depthWrite: false, transparent: true };
+const lineMat = (o = {}) => { const m = new LineMaterial({ color: new THREE.Color(o.color || INK).getHex(), linewidth: o.width || LW, dashed: !!o.dashed, dashSize: 0.1, gapSize: 0.08, ...flat }); lineMats.push(m); return m; };
+// outline of curved bodies: the stencil cuts the body out, a rim of constant width remains
+const rimMat = px => new THREE.ShaderMaterial({ ...flat, side: THREE.DoubleSide, uniforms: { c: { value: inkCol }, res: { value: RES }, px },
+  stencilWrite: true, stencilFunc: THREE.NotEqualStencilFunc, stencilRef: 1, stencilZPass: THREE.KeepStencilOp,
+  vertexShader: 'uniform vec2 res; uniform float px; void main(){ vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); vec2 o = (projectionMatrix * vec4(normalMatrix * normal,0.0)).xy * res; float l = length(o); if(l > 1e-6) o /= l; p.xy += o * px * 2.0 / res * p.w; gl_Position = p; }',
+  fragmentShader: 'uniform vec3 c; void main(){ gl_FragColor = vec4(c,1.0); }' });
+const maskMat = ref => new THREE.MeshBasicMaterial({ ...flat, side: THREE.DoubleSide, colorWrite: false, stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilRef: ref, stencilZPass: THREE.ReplaceStencilOp });
+const MASK1 = maskMat(1), MASK0 = maskMat(0);
+// hatching in screen pixels: 1 sparse, 2 dense, 3 cross-hatch
+const hatchMat = n => new THREE.ShaderMaterial({ ...flat, uniforms: { c: { value: inkCol }, sp: { value: n === 1 ? 9 : 5 }, cross: { value: n === 3 ? 1 : 0 }, dpr: DPR },
+  vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: 'uniform vec3 c; uniform float sp, cross, dpr; void main(){ vec2 f = gl_FragCoord.xy / dpr; float a = step(mod(f.x + f.y, sp), 1.0); if(cross > 0.5) a = max(a, step(mod(f.x - f.y, sp), 1.0)); if(a < 0.5) discard; gl_FragColor = vec4(c, 0.5); }' });
+const HATCH = [null, hatchMat(1), hatchMat(2), hatchMat(3)];
+const PICK = new THREE.MeshBasicMaterial({ visible: false });
+const shadowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+  r.addColorStop(0, 'rgba(0,0,0,.42)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+
+function part(id, o = {}, fn) {
+  const pivot = new THREE.Group(), inner = new THREE.Group(); pivot.add(inner); scene.add(pivot);
+  const p = o.pos || [0, 0, 0]; pivot.position.set(p[0], 0, p[2]); inner.position.y = p[1];
+  if (o.rot) inner.rotation.set(o.rot[0] * D, o.rot[1] * D, o.rot[2] * D);
+  const P = { id, pivot, inner, k: 0, on: o.on !== false, hl: 0, labelText: o.label || '', labelDy: o.labelDy ?? 0.16, lm: lineMat(), px: { value: LW }, top: 0, kind: 'solid' };
+  const rim = rimMat(P.px);
+  const put = (obj, q = {}) => { if (q.pos) obj.position.set(...q.pos); if (q.rot) obj.rotation.set(q.rot[0] * D, q.rot[1] * D, q.rot[2] * D); inner.add(obj); return obj; };
+  const b = {
+    geo(g, q = {}, curved = false) {
+      const grp = new THREE.Group(), pick = new THREE.Mesh(g, PICK); pick.userData.part = id; picks.push(pick); grp.add(pick);
+      if (curved && q.rim !== false) { const n = order += 3; [[MASK1, 0], [rim, 1], [MASK0, 2]].forEach(([m, i]) => { const x = new THREE.Mesh(g, m); x.renderOrder = n + i; grp.add(x); }); }
+      const h = q.hatch ?? o.hatch; if (h) { const x = new THREE.Mesh(g, HATCH[Math.min(3, h)]); x.renderOrder = 50000; grp.add(x); }
+      if (q.lines !== false) { const e = new THREE.EdgesGeometry(g, q.edge ?? 28); if (e.attributes.position.count) { const l = new LineSegments2(new LineSegmentsGeometry().fromEdgesGeometry(e), P.lm); l.renderOrder = 90000; grp.add(l); } }
+      return put(grp, q);
+    },
+    box: q => b.geo(new THREE.BoxGeometry(...q.size), q),
+    cyl: q => b.geo(new THREE.CylinderGeometry(q.rTop ?? q.r, q.rBottom ?? q.r, q.h, q.seg || 40), q, true),
+    cone: q => b.geo(new THREE.ConeGeometry(q.r, q.h, q.seg || 36), q, true),
+    sphere: q => b.geo(new THREE.SphereGeometry(q.r, 28, 18), { edge: 180, ...q }, true),
+    torus: q => b.geo(new THREE.TorusGeometry(q.r, q.tube || q.r * 0.2, 12, 44, (q.arc ?? 360) * D), { edge: 180, ...q }, true),
+    lathe: q => b.geo(new THREE.LatheGeometry(q.profile.map(a => new THREE.Vector2(Math.max(a[0], 0.0001), a[1])), q.seg || 44), { edge: 22, ...q }, true),
+    tube: q => b.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(q.path.map(V3)), 40, q.r || 0.04, 10), { edge: 180, ...q }, true),
+    extrude(q) { const sh = new THREE.Shape(q.shape.map(a => new THREE.Vector2(a[0], a[1]))); const g = new THREE.ExtrudeGeometry(sh, { depth: q.depth ?? 0.1, bevelEnabled: false }); g.translate(0, 0, -(q.depth ?? 0.1) / 2); return b.geo(g, q); },
+    line(pts, q = {}) { const g = new LineGeometry(); g.setPositions(pts.flat()); const l = new Line2(g, q.width || q.dashed ? lineMat(q) : P.lm); if (q.dashed) l.computeLineDistances(); l.renderOrder = 90000; return put(l, q); },
+    ring(q) { const n = 48, pts = Array.from({ length: n + 1 }, (_, i) => [Math.cos(i / n * 2 * Math.PI) * q.r, 0, Math.sin(i / n * 2 * Math.PI) * q.r]); return b.line(pts, q); },
+    plate(q) {                                        // a plate with text
+      const w = q.w || 0.6, h = q.h || 0.24, c = document.createElement('canvas'), s = 256; c.width = Math.round(s * w / h); c.height = s; const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = INK; g.lineWidth = 10; g.strokeRect(5, 5, c.width - 10, c.height - 10);
+      g.fillStyle = INK; g.font = `600 ${Math.round(s * (q.size || 0.5))}px "IBM Plex Mono", ui-monospace, monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(q.text, c.width / 2, c.height / 2 + s * 0.03, c.width - 30);
+      const t = new THREE.CanvasTexture(c); t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide, ...flat })); m.renderOrder = 95000; m.userData.part = id; picks.push(m); return put(m, q);
+    },
+    add: obj => { inner.add(obj); return obj; },
+  };
+  try { fn?.(b, P); } catch (e) { fail(`part "${id}"`, e); }
+  const bb = new THREE.Box3().setFromObject(pivot); P.top = isFinite(bb.max.y) ? bb.max.y - p[1] : 0; P.size = isFinite(bb.max.y) ? bb.getSize(new THREE.Vector3()).length() : 1e9;
+  if (o.shadow !== false && isFinite(bb.max.x)) {
+    const sz = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 1.5 + 0.2;
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz), new THREE.MeshBasicMaterial({ map: shadowTex, opacity: 0.3, ...flat }));
+    sh.rotation.x = -Math.PI / 2; sh.position.set((bb.max.x + bb.min.x) / 2 - pivot.position.x, 0.004, (bb.max.z + bb.min.z) / 2 - pivot.position.z); sh.renderOrder = -10; pivot.add(sh);
+  }
+  parts.set(id, P); return P;
+}
+const K = {
+  THREE, scene, part,
+  box: (id, o) => part(id, o, b => b.box({ size: o.size })),
+  cyl: (id, o) => part(id, o, b => b.cyl({ r: o.r, rTop: o.rTop, h: o.h })),
+  sphere: (id, o) => part(id, o, b => b.sphere({ r: o.r })),
+  sheet: (id, o) => part(id, o, b => {                 // a sheet of paper with lines
+    const w = o.w || 0.5, h = o.h || 0.7, n = o.lines ?? 5; b.box({ size: [w, 0.012, h] });
+    for (let i = 0; i < n; i++) { const z = -h / 2 + h * (i + 1) / (n + 1); b.line([[-w * 0.38, 0.012, z], [w * 0.38 * (i % 3 === 2 ? 0.45 : 1), 0.012, z]], i === o.mark ? { width: 3 } : {}); }
+  }),
+  jar: (id, o) => {                                     // a jar gauge: part.level = 0..1
+    const r = o.r || 0.3, h = o.h || 1.2; let liq, top;
+    const P = part(id, o, b => {
+      b.cyl({ r, h, pos: [0, h / 2, 0] });
+      const g = new THREE.CylinderGeometry(r * 0.9, r * 0.9, 1, 36); g.translate(0, 0.5, 0);
+      liq = b.geo(g, { hatch: o.hatch || 2, lines: false, rim: false }); liq.scale.y = 0.001; top = b.ring({ r: r * 0.9 });
+    });
+    P.level = 0; P.shown = 0; P.liquid = { liq, top, h: h * 0.96 }; return P;
+  },
+  flow: (id, pts, o = {}) => {                          // a dashed line with running dots
+    const curve = new THREE.CatmullRomCurve3(pts.map(V3));
+    const P = part(id, { shadow: false, ...o }, b => b.line(curve.getPoints(60).map(q => [q.x, q.y, q.z]), { dashed: true }));
+    P.kind = 'flow'; P.curve = curve; P.speed = o.speed ?? 0.35;
+    P.dots = Array.from({ length: o.dots || 4 }, () => { const d = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshBasicMaterial({ color: INK, ...flat })); d.renderOrder = 92000; P.inner.add(d); return d; });
+    return P;
+  },
+  handle: (id, o) => {                                  // the part travels along a path and changes a value
+    const pts = o.path.map(V3), samples = [], N = 200, lens = [0];
+    for (let i = 1; i < pts.length; i++) lens.push(lens[i - 1] + pts[i].distanceTo(pts[i - 1]));
+    for (let i = 0; i <= N; i++) { const d = lens.at(-1) * i / N; let j = 1; while (j < pts.length - 1 && lens[j] < d) j++; samples.push(pts[j - 1].clone().lerp(pts[j], (d - lens[j - 1]) / Math.max(1e-6, lens[j] - lens[j - 1]))); }
+    const g = new LineGeometry(); g.setPositions(samples.flatMap(q => [q.x, q.y, q.z])); const ghost = new Line2(g, lineMat({ dashed: true, color: DIM, width: 1 })); ghost.computeLineDistances(); ghost.renderOrder = 80000; scene.add(ghost);
+    handles.set(id, { ...o, samples, used: false, ghost });
+  },
+};
+
+try { hooks = SCENE(K) || {}; } catch (e) { fail('SCENE', e); }
+
+// ---------- camera and pointer ----------
+const fitBox = new THREE.Box3().setFromObject(scene), fitC = fitBox.getCenter(new THREE.Vector3()), fitS = fitBox.getSize(new THREE.Vector3());   // the frame fits the drawing by itself
+const fitDist = () => { const vf = camera.fov * D / 2, hf = Math.atan(Math.tan(vf) * camera.aspect); return Math.max((fitS.x / 2 + 0.2) / Math.tan(hf), (fitS.y / 2 + 0.45) / Math.tan(vf)) + fitS.z * 0.25; };
+const cam0 = { az: 8, el: 22, target: isFinite(fitC.x) ? [fitC.x, fitC.y, fitC.z] : [0, 0.7, 0], ...(C.camera || {}) };
+const cam = { az: cam0.az, el: cam0.el, dist: cam0.dist ?? 12, target: V3(cam0.target) };
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), tmp = new THREE.Vector3();
+const pickAt = e => { const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, camera);
+  const hs = ray.intersectObjects(picks.filter(m => parts.get(m.userData.part)?.k > 0.5), false);
+  // the drawing is transparent: the smallest part under the pointer wins, so a swimmer can be clicked through the pool
+  let best = null, bs = Infinity; for (const h of hs) { const id = h.object.userData.part, sz = (parts.get(id)?.size ?? 1e9) * (handles.has(id) ? 0.5 : 1); if (sz < bs) { bs = sz; best = id; } }
+  return best; };
+function dragTo(id, e) {
+  const h = handles.get(id), r = canvas.getBoundingClientRect(), c = ctl[h.value]; let best = 0, bd = 1e12;
+  h.samples.forEach((p, i) => { tmp.copy(p).project(camera); const dx = (tmp.x + 1) / 2 * r.width + r.left - e.clientX, dy = (1 - tmp.y) / 2 * r.height + r.top - e.clientY, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } });
+  setVal(h.value, c.min + (c.max - c.min) * best / (h.samples.length - 1), true);
+}
+let down = null;
+canvas.addEventListener('pointerdown', e => { const id = pickAt(e); down = { x: e.clientX, y: e.clientY, id, moved: 0, drag: id && handles.has(id) ? id : null };
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) {} if (down.drag) { S.dragging = down.drag; handles.get(down.drag).used = true; hint.style.opacity = 0; } });
+canvas.addEventListener('pointermove', e => {
+  if (!down) { const id = pickAt(e); canvas.style.cursor = id && handles.has(id) ? 'grab' : id && hooks.tap ? 'pointer' : 'default'; return; }
+  down.moved = Math.max(down.moved, Math.hypot(e.clientX - down.x, e.clientY - down.y));
+  if (down.drag) { canvas.style.cursor = 'grabbing'; dragTo(down.drag, e); }
+  else if (down.moved > 6) { userAz = Math.max(-28, Math.min(28, userAz - e.movementX * 0.2)); userEl = Math.max(-8, Math.min(16, userEl + e.movementY * 0.12)); }
+});
+const up = () => { if (!down) return; const d = down; down = null; S.dragging = null;
+  try { if (d.drag) hooks.release?.(d.drag, S); else if (d.moved < 6 && d.id) hooks.tap?.(d.id, S); } catch (e) { fail('tap/release', e); } };
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowDown') setStep(stepI + 1); if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') setStep(stepI - 1); });
+resetBtn.onclick = () => { (C.controls || []).forEach(c => setVal(c.id, c.value ?? c.min ?? 0, true)); userAz = userEl = 0; S.mem = {}; stepEls.forEach(e => e.classList.remove('ok')); finBox.classList.remove('on'); hint.style.visibility = ''; try { hooks.reset?.(S); } catch (e) { fail('reset', e); } setStep(0); };
+finBox.querySelector('button').onclick = () => resetBtn.onclick();
+
+function resize() { const w = stage.clientWidth || 1, h = stage.clientHeight || 1, dpr = Math.min(devicePixelRatio || 1, 2); renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.fov = w / h < 1.15 ? 40 : 30; camera.updateProjectionMatrix(); RES.set(w, h); DPR.value = dpr; lineMats.forEach(m => m.resolution.set(w, h)); }
+new ResizeObserver(resize).observe(stage); resize();
+
+// ---------- frame ----------
+const labEls = new Map(); let last = 0;
+function frame(now) {
+  const dt = Math.max(0, Math.min(0.05, (now - (last || now)) / 1000)); last = now; S.t += dt; S.dt = dt; S.step = stepI;
+  for (const id in raw) v[id] = ctl[id].type !== 'range' || (S.dragging && handles.get(S.dragging)?.value === id) ? raw[id] : v[id] + (raw[id] - v[id]) * Math.min(1, dt * 10);
+  handles.forEach((h, id) => { const P = parts.get(id), c = ctl[h.value]; if (!P || !c) return; const u = Math.min(1, Math.max(0, (v[h.value] - c.min) / (c.max - c.min))), f = u * (h.samples.length - 1), i = Math.min(h.samples.length - 2, Math.floor(f));
+    tmp.copy(h.samples[i]).lerp(h.samples[i + 1], f - i); P.pivot.position.set(tmp.x, 0, tmp.z); P.inner.position.y = tmp.y; });
+  try { hooks.update?.(S); } catch (e) { fail('update', e); hooks.update = null; }
+  checkDone(dt);
+  const st = C.steps?.[stepI] || {};
+  parts.forEach((P, id) => {
+    const want = P.on && (!st.show || st.show.includes(id)) ? 1 : 0; P.k += (want - P.k) * Math.min(1, dt * 7);
+    const k = P.k < 0.004 ? 0 : P.k; P.pivot.visible = k > 0;
+    if (P.kind === 'flow') P.dots.forEach((d, i) => { const u = (((S.t * P.speed + i / P.dots.length) % 1) + 1) % 1; d.position.copy(P.curve.getPointAt(u)); d.scale.setScalar(k); });
+    else P.pivot.scale.set(0.8 + 0.2 * k, Math.max(k, 0.001), 0.8 + 0.2 * k);
+    if (P.liquid) { P.shown += ((P.level || 0) - P.shown) * Math.min(1, dt * 6); const y = Math.max(0.001, Math.min(1, P.shown) * P.liquid.h); P.liquid.liq.scale.y = y; P.liquid.top.position.y = y; }
+    const h = handles.get(id); if (h) h.ghost.visible = k > 0.5;
+    const pulse = h && !h.used ? 0.5 + 0.5 * Math.sin(S.t * 4) : 0;
+    const hlWant = Math.max(st.focus?.includes(id) ? 0.7 : 0, pulse, S.dragging === id ? 1 : 0); P.hl += (hlWant - P.hl) * Math.min(1, dt * 8);
+    P.lm.linewidth = LW + P.hl * 1.7; P.px.value = LW + P.hl * 1.7;
+  });
+  const sc = st.camera || {}, tg = sc.target || cam0.target, e = Math.min(1, dt * 3.5);
+  cam.az += ((sc.az ?? cam0.az) - cam.az) * e; cam.el += ((sc.el ?? cam0.el) - cam.el) * e; cam.dist += ((sc.dist ?? cam0.dist ?? fitDist()) - cam.dist) * e;
+  cam.target.x += (tg[0] - cam.target.x) * e; cam.target.y += (tg[1] - cam.target.y) * e; cam.target.z += (tg[2] - cam.target.z) * e;
+  if (!down) { const back = Math.min(1, dt * 4); userAz -= userAz * back; userEl -= userEl * back; }   // released – the view springs back
+  const az = (cam.az + userAz) * D, el = Math.max(4, cam.el + userEl) * D, dist = cam.dist;
+  camera.position.set(cam.target.x + dist * Math.cos(el) * Math.sin(az), cam.target.y + dist * Math.sin(el), cam.target.z + dist * Math.cos(el) * Math.cos(az)); camera.lookAt(cam.target);
+  renderer.render(scene, camera);
+  const w = stage.clientWidth, h = stage.clientHeight, placed = [];
+  parts.forEach((P, id) => {
+    let el2 = labEls.get(id); if (!P.labelText) { if (el2) el2.style.opacity = 0; return; }
+    if (!el2) { el2 = $('div', 'lab'); labels.append(el2); labEls.set(id, el2); }
+    if (el2.textContent !== P.labelText) el2.textContent = P.labelText;
+    tmp.set(P.pivot.position.x, (P.inner.position.y + P.top * P.inner.scale.y) * P.k + P.labelDy, P.pivot.position.z).project(camera);
+    const on = P.k > 0.6; el2.style.opacity = on ? 1 : 0;
+    if (el2._t !== P.labelText) { el2._t = P.labelText; el2._w = el2.offsetWidth; el2._h = el2.offsetHeight; }
+    if (on) placed.push({ el: el2, x: (tmp.x + 1) / 2 * w, y: (1 - tmp.y) / 2 * h, w: el2._w, h: el2._h });
+  });
+  // labels: stay inside the stage and do not overlap – the upper one gives way and moves up
+  placed.sort((a, b) => b.y - a.y); const done = [];
+  for (const L of placed) {
+    L.x = Math.max(L.w / 2 + 6, Math.min(w - L.w / 2 - 6, L.x)); L.y = Math.min(h - 4, L.y);
+    for (let n = 0; n < 8; n++) { const hit = done.find(o => Math.abs(o.x - L.x) < (o.w + L.w) / 2 + 4 && L.y > o.y - o.h - 3 && L.y - L.h < o.y + 3); if (!hit) break; L.y = hit.y - hit.h - 4; }
+    L.y = Math.max(L.h + 4, L.y); done.push(L); L.el.style.left = L.x + 'px'; L.el.style.top = L.y + 'px';
+  }
+  requestAnimationFrame(frame);
+}
+if (stepEls.length) setStep(0);
+requestAnimationFrame(frame);
+window.__instruction = { S, parts, handles, setStep, setVal, pick: (x, y) => pickAt({ clientX: x, clientY: y }), errors: () => errBox.textContent };
+</script>
+</body>
+</html>

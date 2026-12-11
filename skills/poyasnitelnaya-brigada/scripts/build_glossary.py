@@ -1,12 +1,14 @@
 """Собирает HTML-страницу глоссария «Пояснительная бригада» из файла terminy.md.
 
 Запуск:
-  python -I build_glossary.py [--data ПАПКА] [--out ПАПКА] [--open]
+  python -I build_glossary.py [--data ПАПКА] [--out ПАПКА] [--name ИМЯ --who ПОДПИСЬ] [--open]
 
 --data  папка с данными человека, по умолчанию ~/poyasnitelnaya-brigada
         (там nastrojki.md и terminy.md; если папки нет, она создаётся с пустыми файлами)
 --out   куда положить страницу, по умолчанию ~/Downloads (если её нет, то папка данных)
 --open  открыть страницу в браузере после сборки
+--name  латинское имя человека: страница станет poyasnitelnaya-brigada-<имя>.html
+--who   подпись человека в заголовке страницы, например «Алисик»
 
 Страница всегда называется poyasnitelnaya-brigada.html: её можно переслать одним файлом.
 На странице есть слой комментариев. Кнопка «Сохранить комментарии» скачивает
@@ -63,7 +65,7 @@ def parse_terms(md: str):
     for chunk in re.split(r"^## ", md, flags=re.M)[1:]:
         lines = chunk.splitlines()
         t = {"title": lines[0].strip(), "id": "", "дата": "", "сфера": "Разное", "стиль": "",
-             "источник": "", "story": "", "plain": "", "example": "", "qa": ""}
+             "источник": "", "рисунок": "", "story": "", "plain": "", "example": "", "qa": ""}
         section = None
         buf = []
 
@@ -146,6 +148,21 @@ def sources(src: str) -> str:
     return f'<p class="src">Источник: {links}</p>'
 
 
+DATA_DIR = Path.home() / "poyasnitelnaya-brigada"
+
+
+def touch_link(rel: str) -> str:
+    """Кнопка «Потрогать руками»: рисунок лежит в папке данных человека, страница глоссария — в Загрузках,
+    поэтому ссылка абсолютная (file:///…). Файла нет — кнопку не ставим."""
+    if not rel:
+        return ""
+    p = (DATA_DIR / rel).resolve()
+    if not p.exists():
+        return ""
+    return (f'<p class="touch"><a href="{html.escape(p.as_uri())}" target="_blank" rel="noopener">'
+            f'✋ Потрогать руками</a><span>рисунок, на котором шаги делаешь сам</span></p>')
+
+
 def term_html(t) -> str:
     style = t["стиль"]
     story_label = f"В стиле «{html.escape(style)}»" if style else "История"
@@ -158,6 +175,7 @@ def term_html(t) -> str:
         parts.append(f'<section class="story"><h3>{story_label}</h3>{blocks(t["story"])}</section>')
     if t["plain"]:
         parts.append(f'<section class="plain"><h3>Просто</h3>{blocks(t["plain"])}</section>')
+    parts.append(touch_link(t["рисунок"]))
     if t["example"]:
         parts.append(f'<section class="example"><h3>Пример</h3>{blocks(t["example"])}</section>')
     if t["qa"]:
@@ -194,6 +212,10 @@ main{padding:16px 0 40px}
 .plain p{font-weight:600}
 .qa-item{border-top:1px dashed var(--line);padding-top:8px;margin-top:8px}
 .qa-item h4{margin:0 0 4px;font-size:16px}
+.term .touch{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:22px 0 18px}
+.touch a{display:inline-block;font-weight:600;color:#fff;background:var(--accent);border-radius:999px;padding:7px 16px;text-decoration:none}
+.touch a:hover{background:var(--accent2)}
+.touch span{font-size:14px;color:var(--muted)}
 .src{font-size:14px;color:var(--muted);margin:12px 0 0}
 .src a{color:var(--accent2);word-break:break-all}
 .empty{color:var(--muted);text-align:center;padding:40px 0}
@@ -376,11 +398,11 @@ addEventListener("storage",ev=>{if(ev.key===FRESHKEY)checkFresh(ev.newValue);});
 """
 
 
-def add_layer(page: str) -> str:
+def add_layer(page: str, page_name: str = PAGE_NAME) -> str:
     stamp = datetime.now().strftime("%Y-%m-%d-%H%M")
-    jsonname = f"{PAGE_NAME}-{stamp}.json"
+    jsonname = f"{page_name}-{stamp}.json"
     version = hashlib.sha1(page.encode("utf-8")).hexdigest()[:10]
-    layer = (LAYER.replace("__SOURCE__", json.dumps(PAGE_NAME))
+    layer = (LAYER.replace("__SOURCE__", json.dumps(page_name))
              .replace("__VERSION__", json.dumps(version))
              .replace("__BUILT__", json.dumps(datetime.now().isoformat(timespec="seconds")))
              .replace("__JSONNAME__", json.dumps(jsonname)))
@@ -393,19 +415,28 @@ def main():
     ap.add_argument("--data", type=Path, default=Path.home() / "poyasnitelnaya-brigada")
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--open", action="store_true")
+    ap.add_argument("--name", default="")
+    ap.add_argument("--who", default="")
     args = ap.parse_args()
     try:
         sys.stdout.reconfigure(encoding="utf-8")
     except (AttributeError, ValueError):
         pass
 
+    global DATA_DIR
+    DATA_DIR = args.data
     ensure_data(args.data)
     out_dir = args.out or (Path.home() / "Downloads")
     if not out_dir.exists():
         out_dir = args.data
     terms = parse_terms((args.data / "terminy.md").read_text(encoding="utf-8-sig"))
-    page = add_layer(page_html(terms, read_style(args.data)))
-    out = out_dir / f"{PAGE_NAME}.html"
+    page_name = f"{PAGE_NAME}-{args.name}" if args.name else PAGE_NAME
+    page = page_html(terms, read_style(args.data))
+    if args.who:
+        page = (page.replace("<title>Пояснительная бригада</title>", f"<title>Пояснительная бригада · {args.who}</title>", 1)
+                    .replace("<h1>Пояснительная бригада</h1>", f"<h1>Пояснительная бригада · {args.who}</h1>", 1))
+    page = add_layer(page, page_name)
+    out = out_dir / f"{page_name}.html"
     out.write_text(page, encoding="utf-8")
     print(f"{out}  (терминов: {len(terms)})")
     if args.open:
